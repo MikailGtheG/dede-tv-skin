@@ -68,11 +68,25 @@ TEXTURES = {
 }
 
 
+LOGO = Path(__file__).resolve().parent.parent / "assets" / "dede-tv-logo.png"
+
+
 def write_textures(media: Path):
     target = media / "dede"
     target.mkdir(parents=True, exist_ok=True)
     for name, (make, _border) in TEXTURES.items():
         (target / name).write_bytes(make())
+    # The lion (white on transparent, rendered from assets/dede-tv-logo.svg).
+    (target / "logo.png").write_bytes(LOGO.read_bytes())
+
+
+# Small lion at the top right of the channel panel, level with "Dede TV".
+LOGO_IMAGE = f"""
+            <control type="image">
+                <left>712</left><top>40</top><width>46</width><height>54</height>
+                <aspectratio>keep</aspectratio>
+                <texture colordiffuse="{{color}}">dede/logo.png</texture>
+            </control>"""
 
 
 def _texture(name, color, extra=""):
@@ -180,8 +194,8 @@ CHANNEL_LIST = f"""<?xml version="1.0" encoding="UTF-8"?>
             <control type="label">
                 <left>64</left><top>40</top><width>600</width><height>60</height>
                 <font>font32</font><textcolor>{TEXT}</textcolor>
-                <label>[B]Dede[/B] TV OS</label>
-            </control>
+                <label>[B]Dede[/B] TV</label>
+            </control>{LOGO_IMAGE.format(color=TEXT)}
             <control type="image">
                 <left>66</left><top>98</top><width>104</width><height>4</height>
                 {_texture("line.png", ACCENT)}
@@ -354,8 +368,8 @@ HOME = f"""<?xml version="1.0" encoding="UTF-8"?>
             <control type="label">
                 <left>64</left><top>40</top><width>600</width><height>60</height>
                 <font>font32</font><textcolor>{TEXT}</textcolor>
-                <label>[B]Dede[/B] TV OS</label>
-            </control>
+                <label>[B]Dede[/B] TV</label>
+            </control>{LOGO_IMAGE.format(color=TEXT)}
             <control type="image">
                 <left>66</left><top>98</top><width>104</width><height>4</height>
                 {_texture("line.png", ACCENT)}

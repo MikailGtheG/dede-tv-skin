@@ -64,7 +64,12 @@ jobs:
               # No hidden path from the channel list into channel groups/menus.
               assert pvr_list.findtext(edge) == "11"
           labels = [x.text or "" for x in pvr.iter("label")]
-          assert "$LOCALIZE[32100]" in labels and "[B]Dede[/B] TV OS" in labels
+          assert "$LOCALIZE[32100]" in labels and "[B]Dede[/B] TV" in labels
+          # The lion, small at the top right of the panel.
+          logos = [t for t in pvr.iter("texture") if (t.text or "") == "dede/logo.png"]
+          assert len(logos) == 1, logos
+          logo = (base/"media"/"dede"/"logo.png").read_bytes()
+          assert logo.startswith(b"\x89PNG\r\n\x1a\n")
           assert any("ListItem.ChannelNumberLabel" in x for x in labels)
           assert pvr.find(".//control[@type='image']") is not None
           for texture in ("panel.png", "pill.png", "key.png", "line.png"):
