@@ -63,6 +63,7 @@ def _rounded(width, height, radius, outline=None):
 TEXTURES = {
     "panel.png": (lambda: _rounded(128, 128, 40), "40"),
     "pill.png": (lambda: _rounded(160, 100, 50), "50"),
+    "dot.png": (lambda: _rounded(48, 48, 24), "0"),
     "key.png": (lambda: _rounded(64, 48, 14, outline=2), "16"),
     "line.png": (lambda: _png(4, 4, lambda x, y: 255), "0"),
 }
@@ -113,6 +114,10 @@ STRINGS = {
     32113: ('Please wait a moment, it retries automatically.[CR][CR]With ▲ ▼ and OK you can also choose another channel.', 'Bitte einen Moment Geduld, es wird automatisch erneut versucht.[CR][CR]Mit ▲ ▼ und OK können Sie auch einen anderen Sender wählen.', 'Lütfen biraz bekleyin, otomatik olarak yeniden deneniyor.[CR][CR]▲ ▼ ve OK ile başka bir kanal da seçebilirsiniz.'),
     32114: ('No channels yet', 'Noch keine Sender', 'Henüz kanal yok'),
     32115: ('The channel list is loading or not set up yet. Please contact the administrator if this stays.', 'Die Senderliste wird gerade geladen oder ist noch nicht eingerichtet. Bitte den Administrator kontaktieren, falls dies so bleibt.', 'Kanal listesi yükleniyor veya henüz kurulmadı. Bu durum sürerse lütfen yöneticiye başvurun.'),
+    32116: ('No internet', 'Kein Internet', 'İnternet yok'),
+    32117: ('Your own channels are playing', 'Ihre eigenen Sender laufen', 'Kendi kanallarınız açık'),
+    32118: ('Internet is back', 'Internet wieder da', 'İnternet geri geldi'),
+    32119: ('All channels are back', 'Alle Sender sind wieder da', 'Tüm kanallar tekrar açık'),
 }
 
 LANGUAGES = {"resource.language.en_gb": 0, "resource.language.de_de": 1, "resource.language.tr_tr": 2}
@@ -348,6 +353,46 @@ LOADING_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+def _notice(kind, dot, title, text):
+    return f"""
+        <control type="group">
+            <visible>String.IsEqual(Window(Home).Property(dede.notice),{kind})</visible>
+            <control type="image">
+                <left>28</left><top>44</top><width>24</width><height>24</height>
+                {_texture("dot.png", dot)}
+            </control>
+            <control type="label">
+                <left>72</left><top>14</top><width>420</width><height>46</height>
+                <font>font32</font><textcolor>{TEXT}</textcolor>
+                <label>$LOCALIZE[{title}]</label>
+            </control>
+            <control type="label">
+                <left>72</left><top>58</top><width>420</width><height>40</height>
+                <font>font27</font><textcolor>{TEXT_DIM}</textcolor>
+                <label>$LOCALIZE[{text}]</label>
+            </control>
+        </control>"""
+
+
+# Short notice top right when the IPTV source is lost or back; set by
+# service.dede-setup for a few seconds. Nothing in it can be focused.
+NOTICE_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dede TV: "no internet" / "internet is back" notice, top right. -->
+<window type="dialog" id="1151">
+    <visible>!String.IsEmpty(Window(Home).Property(dede.notice))</visible>
+    <controls>
+        <control type="group">
+            <left>1000</left><top>40</top>
+            <control type="image">
+                <left>0</left><top>0</top><width>520</width><height>112</height>
+                {_texture("pill.png", PANEL)}
+            </control>{_notice("offline", "FFD9822B", 32116, 32117)}{_notice("online", "FF6FB37A", 32118, 32119)}
+        </control>
+    </controls>
+</window>
+"""
+
+
 # Home is the "no picture" screen: shown at power-on until the first channel
 # plays and whenever a channel cannot be played. Kodi's channel-list dialog
 # only fills while a channel plays, so Home carries its own channel list,
@@ -459,3 +504,4 @@ def write_windows(xml_dir: Path):
     (xml_dir / "DialogSeekBar.xml").write_text(SEEKBAR, encoding="utf-8")
     (xml_dir / "Custom_1109_TopBarOverlay.xml").write_text(SETUP_OVERLAY, encoding="utf-8")
     (xml_dir / "Custom_1150_DedeLoading.xml").write_text(LOADING_OVERLAY, encoding="utf-8")
+    (xml_dir / "Custom_1151_DedeNotice.xml").write_text(NOTICE_OVERLAY, encoding="utf-8")
