@@ -19,6 +19,14 @@ ACCENT = "FFC9A98A"        # restrained gold-silver accent under the brand
 PANEL = "E61C1D20"         # anthracite, slightly translucent
 PILL = "FFEFE6DA"          # focused row
 PILL_TEXT = "FF141414"
+GREY_TEXT = "52EDE6DC"     # channel that cannot play while offline
+GREY_PILL_TEXT = "66141414"
+# While the internet is gone (service.dede-setup sets dede.offline and the
+# own channels' numbers as dede.own.1 ...), every other channel is grey.
+OWN_SLOTS = 50
+UNAVAILABLE = ("[!String.IsEmpty(Window(Home).Property(dede.offline)) + !["
+               + " | ".join(f"String.IsEqual(ListItem.ChannelNumberLabel,Window(Home).Property(dede.own.{n}))"
+                            for n in range(1, OWN_SLOTS + 1)) + "]]")
 KEY_OUTLINE = "99EDE6DC"
 
 
@@ -165,21 +173,20 @@ def _row(focused):
                     <left>0</left><top>6</top><width>760</width><height>100</height>
                     {_texture("pill.png", PILL)}
                 </control>""" if focused else ""
-    color = PILL_TEXT if focused else TEXT
     bold = ("[B]", "[/B]") if focused else ("", "")
-    return f"""{pill}
+    labels = ""
+    for color, visible in ((PILL_TEXT if focused else TEXT, f"!{UNAVAILABLE}"),
+                           (GREY_PILL_TEXT if focused else GREY_TEXT, UNAVAILABLE)):
+        for left, width, info in ((48, 110, "ListItem.ChannelNumberLabel"), (170, 560, "ListItem.Label")):
+            labels += f"""
                 <control type="label">
-                    <left>48</left><top>6</top><width>110</width><height>100</height>
+                    <left>{left}</left><top>6</top><width>{width}</width><height>100</height>
                     <font>font45</font><textcolor>{color}</textcolor><selectedcolor>{color}</selectedcolor>
                     <aligny>center</aligny>
-                    <label>{bold[0]}$INFO[ListItem.ChannelNumberLabel]{bold[1]}</label>
-                </control>
-                <control type="label">
-                    <left>170</left><top>6</top><width>560</width><height>100</height>
-                    <font>font45</font><textcolor>{color}</textcolor><selectedcolor>{color}</selectedcolor>
-                    <aligny>center</aligny>
-                    <label>{bold[0]}$INFO[ListItem.Label]{bold[1]}</label>
+                    <label>{bold[0]}$INFO[{info}]{bold[1]}</label>
+                    <visible>{visible}</visible>
                 </control>"""
+    return pill + labels
 
 
 CHANNEL_LIST = f"""<?xml version="1.0" encoding="UTF-8"?>
