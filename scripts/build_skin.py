@@ -32,9 +32,9 @@ def build(upstream: Path, destination: Path) -> None:
     tree = ET.parse(manifest)
     addon = tree.getroot()
     addon.set("id", "skin.dede-tv")
-    addon.set("name", "Dede TV OS")
+    addon.set("name", "Dede TV")
     addon.set("version", "0.1.0")
-    addon.set("provider-name", "Dede TV OS contributors and upstream Estuary authors")
+    addon.set("provider-name", "Dede TV contributors and upstream Estuary authors")
     # Debian 13 ships Kodi 21.2 (Omega) and xbmc.gui ABI 5.17.0.
     gui_reqs = addon.findall("./requires/import[@addon='xbmc.gui']")
     if len(gui_reqs) != 1 or gui_reqs[0].get("version") != "5.17.0":
@@ -48,7 +48,7 @@ def build(upstream: Path, destination: Path) -> None:
         summary.text = "Simple, large-screen TV-first Kodi interface"
         description = ET.SubElement(metadata, "description", {"lang": "en_GB"})
         description.text = (
-            "Early Dede TV OS prototype derived from Estuary; "
+            "Early Dede TV prototype derived from Estuary; "
             "not a complete production skin."
         )
         disclaimer = ET.SubElement(metadata, "disclaimer", {"lang": "en_GB"})

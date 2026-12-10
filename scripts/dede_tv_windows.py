@@ -19,6 +19,14 @@ ACCENT = "FFC9A98A"        # restrained gold-silver accent under the brand
 PANEL = "E61C1D20"         # anthracite, slightly translucent
 PILL = "FFEFE6DA"          # focused row
 PILL_TEXT = "FF141414"
+GREY_TEXT = "52EDE6DC"     # channel that cannot play while offline
+GREY_PILL_TEXT = "66141414"
+# While the internet is gone (service.dede-setup sets dede.offline and the
+# own channels' numbers as dede.own.1 ...), every other channel is grey.
+OWN_SLOTS = 50
+UNAVAILABLE = ("[!String.IsEmpty(Window(Home).Property(dede.offline)) + !["
+               + " | ".join(f"String.IsEqual(ListItem.ChannelNumberLabel,Window(Home).Property(dede.own.{n}))"
+                            for n in range(1, OWN_SLOTS + 1)) + "]]")
 KEY_OUTLINE = "99EDE6DC"
 
 
@@ -63,9 +71,13 @@ def _rounded(width, height, radius, outline=None):
 TEXTURES = {
     "panel.png": (lambda: _rounded(128, 128, 40), "40"),
     "pill.png": (lambda: _rounded(160, 100, 50), "50"),
+    "dot.png": (lambda: _rounded(48, 48, 24), "0"),
     "key.png": (lambda: _rounded(64, 48, 14, outline=2), "16"),
     "line.png": (lambda: _png(4, 4, lambda x, y: 255), "0"),
 }
+
+
+LOGO = Path(__file__).resolve().parent.parent / "assets" / "dede-tv-logo.png"
 
 
 def write_textures(media: Path):
@@ -73,6 +85,17 @@ def write_textures(media: Path):
     target.mkdir(parents=True, exist_ok=True)
     for name, (make, _border) in TEXTURES.items():
         (target / name).write_bytes(make())
+    # The lion (white on transparent, rendered from assets/dede-tv-logo.svg).
+    (target / "logo.png").write_bytes(LOGO.read_bytes())
+
+
+# Small lion at the top right of the channel panel, level with "Dede TV".
+LOGO_IMAGE = f"""
+            <control type="image">
+                <left>712</left><top>40</top><width>46</width><height>54</height>
+                <aspectratio>keep</aspectratio>
+                <texture colordiffuse="{{color}}">dede/logo.png</texture>
+            </control>"""
 
 
 def _texture(name, color, extra=""):
@@ -99,6 +122,10 @@ STRINGS = {
     32113: ('Please wait a moment, it retries automatically.[CR][CR]With ▲ ▼ and OK you can also choose another channel.', 'Bitte einen Moment Geduld, es wird automatisch erneut versucht.[CR][CR]Mit ▲ ▼ und OK können Sie auch einen anderen Sender wählen.', 'Lütfen biraz bekleyin, otomatik olarak yeniden deneniyor.[CR][CR]▲ ▼ ve OK ile başka bir kanal da seçebilirsiniz.'),
     32114: ('No channels yet', 'Noch keine Sender', 'Henüz kanal yok'),
     32115: ('The channel list is loading or not set up yet. Please contact the administrator if this stays.', 'Die Senderliste wird gerade geladen oder ist noch nicht eingerichtet. Bitte den Administrator kontaktieren, falls dies so bleibt.', 'Kanal listesi yükleniyor veya henüz kurulmadı. Bu durum sürerse lütfen yöneticiye başvurun.'),
+    32116: ('No internet', 'Kein Internet', 'İnternet yok'),
+    32117: ('Your own channels are playing', 'Ihre eigenen Sender laufen', 'Kendi kanallarınız açık'),
+    32118: ('Internet is back', 'Internet wieder da', 'İnternet geri geldi'),
+    32119: ('All channels are back', 'Alle Sender sind wieder da', 'Tüm kanallar tekrar açık'),
 }
 
 LANGUAGES = {"resource.language.en_gb": 0, "resource.language.de_de": 1, "resource.language.tr_tr": 2}
@@ -146,21 +173,20 @@ def _row(focused):
                     <left>0</left><top>6</top><width>760</width><height>100</height>
                     {_texture("pill.png", PILL)}
                 </control>""" if focused else ""
-    color = PILL_TEXT if focused else TEXT
     bold = ("[B]", "[/B]") if focused else ("", "")
-    return f"""{pill}
+    labels = ""
+    for color, visible in ((PILL_TEXT if focused else TEXT, f"!{UNAVAILABLE}"),
+                           (GREY_PILL_TEXT if focused else GREY_TEXT, UNAVAILABLE)):
+        for left, width, info in ((48, 110, "ListItem.ChannelNumberLabel"), (170, 560, "ListItem.Label")):
+            labels += f"""
                 <control type="label">
-                    <left>48</left><top>6</top><width>110</width><height>100</height>
+                    <left>{left}</left><top>6</top><width>{width}</width><height>100</height>
                     <font>font45</font><textcolor>{color}</textcolor><selectedcolor>{color}</selectedcolor>
                     <aligny>center</aligny>
-                    <label>{bold[0]}$INFO[ListItem.ChannelNumberLabel]{bold[1]}</label>
-                </control>
-                <control type="label">
-                    <left>170</left><top>6</top><width>560</width><height>100</height>
-                    <font>font45</font><textcolor>{color}</textcolor><selectedcolor>{color}</selectedcolor>
-                    <aligny>center</aligny>
-                    <label>{bold[0]}$INFO[ListItem.Label]{bold[1]}</label>
+                    <label>{bold[0]}$INFO[{info}]{bold[1]}</label>
+                    <visible>{visible}</visible>
                 </control>"""
+    return pill + labels
 
 
 CHANNEL_LIST = f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -180,8 +206,8 @@ CHANNEL_LIST = f"""<?xml version="1.0" encoding="UTF-8"?>
             <control type="label">
                 <left>64</left><top>40</top><width>600</width><height>60</height>
                 <font>font32</font><textcolor>{TEXT}</textcolor>
-                <label>[B]Dede[/B] TV OS</label>
-            </control>
+                <label>[B]Dede[/B] TV</label>
+            </control>{LOGO_IMAGE.format(color=TEXT)}
             <control type="image">
                 <left>66</left><top>98</top><width>104</width><height>4</height>
                 {_texture("line.png", ACCENT)}
@@ -219,10 +245,10 @@ SEEKBAR = f"""<?xml version="1.0" encoding="UTF-8"?>
 <window>
     <visible>Window.IsActive(fullscreenvideo)</visible>
     <visible>!Window.IsActive(pvrosdchannels)</visible>
-    <visible>Player.ShowInfo | !String.IsEmpty(PVR.ChannelNumberInput)</visible>
+    <visible>Player.ShowInfo | !String.IsEmpty(PVR.ChannelNumberInput) | !String.IsEmpty(Window(Home).Property(dede.number))</visible>
     <controls>
         <control type="group">
-            <visible>String.IsEmpty(PVR.ChannelNumberInput)</visible>
+            <visible>String.IsEmpty(PVR.ChannelNumberInput) + String.IsEmpty(Window(Home).Property(dede.number))</visible>
             <animation effect="fade" start="0" end="100" time="150">Visible</animation>
             <animation effect="fade" start="100" end="0" time="300">Hidden</animation>
             <control type="image">
@@ -252,7 +278,8 @@ SEEKBAR = f"""<?xml version="1.0" encoding="UTF-8"?>
             </control>{_key_hint(800, 990, "OK", 64, "$LOCALIZE[32105]")}
         </control>
         <control type="group">
-            <visible>!String.IsEmpty(PVR.ChannelNumberInput)</visible>
+            <!-- Digits typed through service.dede-setup show like Kodi's own. -->
+            <visible>!String.IsEmpty(PVR.ChannelNumberInput) | !String.IsEmpty(Window(Home).Property(dede.number))</visible>
             <control type="image">
                 <left>120</left><top>800</top><width>300</width><height>116</height>
                 {_texture("pill.png", "D91C1D20")}
@@ -261,7 +288,7 @@ SEEKBAR = f"""<?xml version="1.0" encoding="UTF-8"?>
                 <left>120</left><top>800</top><width>300</width><height>116</height>
                 <font>font52_title</font><textcolor>{TEXT}</textcolor>
                 <align>center</align><aligny>center</aligny>
-                <label>$INFO[PVR.ChannelNumberInput]</label>
+                <label>$INFO[PVR.ChannelNumberInput]$INFO[Window(Home).Property(dede.number)]</label>
             </control>
         </control>
     </controls>
@@ -334,6 +361,46 @@ LOADING_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+def _notice(kind, dot, title, text):
+    return f"""
+        <control type="group">
+            <visible>String.IsEqual(Window(Home).Property(dede.notice),{kind})</visible>
+            <control type="image">
+                <left>28</left><top>44</top><width>24</width><height>24</height>
+                {_texture("dot.png", dot)}
+            </control>
+            <control type="label">
+                <left>72</left><top>14</top><width>420</width><height>46</height>
+                <font>font32</font><textcolor>{TEXT}</textcolor>
+                <label>$LOCALIZE[{title}]</label>
+            </control>
+            <control type="label">
+                <left>72</left><top>58</top><width>420</width><height>40</height>
+                <font>font27</font><textcolor>{TEXT_DIM}</textcolor>
+                <label>$LOCALIZE[{text}]</label>
+            </control>
+        </control>"""
+
+
+# Short notice top right when the IPTV source is lost or back; set by
+# service.dede-setup for a few seconds. Nothing in it can be focused.
+NOTICE_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dede TV: "no internet" / "internet is back" notice, top right. -->
+<window type="dialog" id="1151">
+    <visible>!String.IsEmpty(Window(Home).Property(dede.notice))</visible>
+    <controls>
+        <control type="group">
+            <left>1000</left><top>40</top>
+            <control type="image">
+                <left>0</left><top>0</top><width>520</width><height>112</height>
+                {_texture("pill.png", PANEL)}
+            </control>{_notice("offline", "FFD9822B", 32116, 32117)}{_notice("online", "FF6FB37A", 32118, 32119)}
+        </control>
+    </controls>
+</window>
+"""
+
+
 # Home is the "no picture" screen: shown at power-on until the first channel
 # plays and whenever a channel cannot be played. Kodi's channel-list dialog
 # only fills while a channel plays, so Home carries its own channel list,
@@ -354,8 +421,8 @@ HOME = f"""<?xml version="1.0" encoding="UTF-8"?>
             <control type="label">
                 <left>64</left><top>40</top><width>600</width><height>60</height>
                 <font>font32</font><textcolor>{TEXT}</textcolor>
-                <label>[B]Dede[/B] TV OS</label>
-            </control>
+                <label>[B]Dede[/B] TV</label>
+            </control>{LOGO_IMAGE.format(color=TEXT)}
             <control type="image">
                 <left>66</left><top>98</top><width>104</width><height>4</height>
                 {_texture("line.png", ACCENT)}
@@ -445,3 +512,4 @@ def write_windows(xml_dir: Path):
     (xml_dir / "DialogSeekBar.xml").write_text(SEEKBAR, encoding="utf-8")
     (xml_dir / "Custom_1109_TopBarOverlay.xml").write_text(SETUP_OVERLAY, encoding="utf-8")
     (xml_dir / "Custom_1150_DedeLoading.xml").write_text(LOADING_OVERLAY, encoding="utf-8")
+    (xml_dir / "Custom_1151_DedeNotice.xml").write_text(NOTICE_OVERLAY, encoding="utf-8")
