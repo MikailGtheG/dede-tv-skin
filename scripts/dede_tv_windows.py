@@ -245,10 +245,10 @@ SEEKBAR = f"""<?xml version="1.0" encoding="UTF-8"?>
 <window>
     <visible>Window.IsActive(fullscreenvideo)</visible>
     <visible>!Window.IsActive(pvrosdchannels)</visible>
-    <visible>Player.ShowInfo | !String.IsEmpty(PVR.ChannelNumberInput)</visible>
+    <visible>Player.ShowInfo | !String.IsEmpty(PVR.ChannelNumberInput) | !String.IsEmpty(Window(Home).Property(dede.number))</visible>
     <controls>
         <control type="group">
-            <visible>String.IsEmpty(PVR.ChannelNumberInput)</visible>
+            <visible>String.IsEmpty(PVR.ChannelNumberInput) + String.IsEmpty(Window(Home).Property(dede.number))</visible>
             <animation effect="fade" start="0" end="100" time="150">Visible</animation>
             <animation effect="fade" start="100" end="0" time="300">Hidden</animation>
             <control type="image">
@@ -278,7 +278,8 @@ SEEKBAR = f"""<?xml version="1.0" encoding="UTF-8"?>
             </control>{_key_hint(800, 990, "OK", 64, "$LOCALIZE[32105]")}
         </control>
         <control type="group">
-            <visible>!String.IsEmpty(PVR.ChannelNumberInput)</visible>
+            <!-- Digits typed through service.dede-setup show like Kodi's own. -->
+            <visible>!String.IsEmpty(PVR.ChannelNumberInput) | !String.IsEmpty(Window(Home).Property(dede.number))</visible>
             <control type="image">
                 <left>120</left><top>800</top><width>300</width><height>116</height>
                 {_texture("pill.png", "D91C1D20")}
@@ -287,7 +288,7 @@ SEEKBAR = f"""<?xml version="1.0" encoding="UTF-8"?>
                 <left>120</left><top>800</top><width>300</width><height>116</height>
                 <font>font52_title</font><textcolor>{TEXT}</textcolor>
                 <align>center</align><aligny>center</aligny>
-                <label>$INFO[PVR.ChannelNumberInput]</label>
+                <label>$INFO[PVR.ChannelNumberInput]$INFO[Window(Home).Property(dede.number)]</label>
             </control>
         </control>
     </controls>
