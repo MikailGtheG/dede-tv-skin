@@ -19,14 +19,18 @@ ACCENT = "FFC9A98A"        # restrained gold-silver accent under the brand
 PANEL = "E61C1D20"         # anthracite, slightly translucent
 PILL = "FFEFE6DA"          # focused row
 PILL_TEXT = "FF141414"
-GREY_TEXT = "52EDE6DC"     # channel that cannot play while offline
+GREY_TEXT = "52EDE6DC"     # channel that cannot play (offline or dead)
 GREY_PILL_TEXT = "66141414"
 # While the internet is gone (service.dede-setup sets dede.offline and the
-# own channels' numbers as dede.own.1 ...), every other channel is grey.
+# own channels' numbers as dede.own.1 ...), every other channel is grey; so
+# are the channels the guard noted as dead (dede.dead.1 ...).
 OWN_SLOTS = 50
-UNAVAILABLE = ("[!String.IsEmpty(Window(Home).Property(dede.offline)) + !["
+DEAD_SLOTS = 20
+UNAVAILABLE = ("[[!String.IsEmpty(Window(Home).Property(dede.offline)) + !["
                + " | ".join(f"String.IsEqual(ListItem.ChannelNumberLabel,Window(Home).Property(dede.own.{n}))"
-                            for n in range(1, OWN_SLOTS + 1)) + "]]")
+                            for n in range(1, OWN_SLOTS + 1)) + "]] | "
+               + " | ".join(f"String.IsEqual(ListItem.ChannelNumberLabel,Window(Home).Property(dede.dead.{n}))"
+                            for n in range(1, DEAD_SLOTS + 1)) + "]")
 KEY_OUTLINE = "99EDE6DC"
 
 
