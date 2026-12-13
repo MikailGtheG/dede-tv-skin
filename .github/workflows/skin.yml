@@ -96,7 +96,8 @@ jobs:
           import re
           for window in ("DialogPVRChannelsOSD.xml", "DialogSeekBar.xml", "VideoFullScreen.xml",
                          "Home.xml", "Custom_1109_TopBarOverlay.xml", "Custom_1150_DedeLoading.xml",
-                         "Custom_1151_DedeNotice.xml", "DialogNotification.xml"):
+                         "Custom_1151_DedeNotice.xml", "Custom_1152_DedeClock.xml",
+                         "Custom_1153_DedeEzan.xml", "DialogNotification.xml"):
               for node in ET.parse(base/"xml"/window).getroot().iter("visible"):
                   bare, previous = node.text or "", None
                   while bare != previous:  # nested calls: Window(Home).Property(x)
@@ -134,6 +135,27 @@ jobs:
           notice_labels = " ".join(x.text or "" for x in notice.iter("label"))
           for used in ("32116", "32117", "32118", "32119"):
               assert f"$LOCALIZE[{used}]" in notice_labels
+          # Clock top right: always on (except during the Ezan), nothing to
+          # focus, above the tests' picture probe (y < 0.30) and inside the
+          # screen.
+          clock = ET.parse(base/"xml"/"Custom_1152_DedeClock.xml").getroot()
+          assert clock.get("id") == "1152" and clock.get("type") == "dialog"
+          assert "Property(dede.clock.time)" in clock.findtext("visible")
+          assert "String.IsEmpty(Window(Home).Property(dede.ezan))" in clock.findtext("visible")
+          assert all(c.get("type") in ("group", "image", "label") for c in clock.iter("control"))
+          box = clock.find("controls/control")
+          frame = box.find("control")
+          left, top = int(box.findtext("left")), int(box.findtext("top"))
+          assert left >= 1500 and left + int(frame.findtext("width")) <= 1900
+          assert top >= 40 and top + int(frame.findtext("height")) < 0.30 * 1080
+          clock_labels = " ".join(x.text or "" for x in clock.iter("label"))
+          for used in ("dede.clock.time", "dede.clock.date", "dede.clock.vakit"):
+              assert used in clock_labels
+          ezan = ET.parse(base/"xml"/"Custom_1153_DedeEzan.xml").getroot()
+          assert ezan.get("id") == "1153" and ezan.get("type") == "dialog"
+          assert ezan.findtext("visible") == "!String.IsEmpty(Window(Home).Property(dede.ezan))"
+          assert all(c.get("type") in ("image", "label") for c in ezan.iter("control"))
+          assert "$LOCALIZE[32120]" in " ".join(x.text or "" for x in ezan.iter("label"))
           # TV texts: Dede TV's string ids exist in English, German and Turkish,
           # and every id used in our windows is defined.
           import re as _re
@@ -146,7 +168,8 @@ jobs:
           assert catalogues["de_de"]["32111"] == "Sender wird geladen …" and catalogues["tr_tr"]["32111"] == "Kanal yükleniyor …"
           for window in ("DialogPVRChannelsOSD.xml", "DialogSeekBar.xml", "Home.xml",
                          "Custom_1109_TopBarOverlay.xml", "Custom_1150_DedeLoading.xml",
-                         "Custom_1151_DedeNotice.xml"):
+                         "Custom_1151_DedeNotice.xml", "Custom_1152_DedeClock.xml",
+                         "Custom_1153_DedeEzan.xml"):
               text = (base/"xml"/window).read_text(encoding="utf-8")
               for used in _re.findall(r"\$LOCALIZE\[(32\d\d\d)\]", text):
                   assert used in catalogues["en_gb"], (window, used)
