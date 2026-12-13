@@ -411,7 +411,7 @@ NOTICE_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
 # Clock top right, always (service.dede-setup sets the lines once a second):
 # time, weekday and date, the current prayer time and the next one. It stays
 # above y 260 and right of the notice (x >= 1500), clear of the tests'
-# picture probe (y 0.30-0.42) and splash corners.
+# picture probe (y 0.24-0.34) and splash corners.
 CLOCK_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!-- Dede TV: clock, date and prayer time, top right. -->
 <window type="dialog" id="1152">

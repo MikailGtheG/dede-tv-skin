@@ -136,7 +136,7 @@ jobs:
           for used in ("32116", "32117", "32118", "32119"):
               assert f"$LOCALIZE[{used}]" in notice_labels
           # Clock top right: always on (except during the Ezan), nothing to
-          # focus, above the tests' picture probe (y < 0.30) and inside the
+          # focus, above the tests' picture probe (y < 0.24) and inside the
           # screen.
           clock = ET.parse(base/"xml"/"Custom_1152_DedeClock.xml").getroot()
           assert clock.get("id") == "1152" and clock.get("type") == "dialog"
@@ -147,7 +147,7 @@ jobs:
           frame = box.find("control")
           left, top = int(box.findtext("left")), int(box.findtext("top"))
           assert left >= 1500 and left + int(frame.findtext("width")) <= 1900
-          assert top >= 40 and top + int(frame.findtext("height")) < 0.30 * 1080
+          assert top >= 40 and top + int(frame.findtext("height")) < 0.24 * 1080
           clock_labels = " ".join(x.text or "" for x in clock.iter("label"))
           for used in ("dede.clock.time", "dede.clock.date", "dede.clock.vakit"):
               assert used in clock_labels
