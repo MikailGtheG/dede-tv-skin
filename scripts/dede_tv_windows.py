@@ -25,12 +25,24 @@ GREY_PILL_TEXT = "66141414"
 # own channels' numbers as dede.own.1 ...), every other channel is grey; so
 # are the channels the guard noted as dead (dede.dead.1 ...).
 OWN_SLOTS = 50
-DEAD_SLOTS = 20
-UNAVAILABLE = ("[[!String.IsEmpty(Window(Home).Property(dede.offline)) + !["
-               + " | ".join(f"String.IsEqual(ListItem.ChannelNumberLabel,Window(Home).Property(dede.own.{n}))"
-                            for n in range(1, OWN_SLOTS + 1)) + "]] | "
-               + " | ".join(f"String.IsEqual(ListItem.ChannelNumberLabel,Window(Home).Property(dede.dead.{n}))"
-                            for n in range(1, DEAD_SLOTS + 1)) + "]")
+DEAD_SLOTS = 2000  # full IPTV lineup
+
+
+def _matches(kind, limit):
+    # Skip empty groups on the common path. Match complete channel numbers
+    # (a substring search would also grey 1 when 11 is unavailable).
+    groups = []
+    for first in range(1, limit + 1, 25):
+        labels = [f"Window(Home).Property(dede.{kind}.{n})"
+                  for n in range(first, min(first + 25, limit + 1))]
+        matches = " | ".join(f"String.IsEqual(ListItem.ChannelNumberLabel,{label})" for label in labels)
+        groups.append(f"[!String.IsEmpty({labels[0]}) + [{matches}]]")
+    return "[" + " | ".join(groups) + "]"
+
+
+UNAVAILABLE = ("[!String.IsEmpty(Window(Home).Property(dede.offline)) + !"
+               + _matches("own", OWN_SLOTS) + "] | " + _matches("dead", DEAD_SLOTS))
+UNAVAILABLE = "[" + UNAVAILABLE + "]"
 KEY_OUTLINE = "99EDE6DC"
 
 
