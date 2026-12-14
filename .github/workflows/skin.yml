@@ -74,6 +74,7 @@ jobs:
           # Offline: each row label exists twice, normal and grey.
           offline = [v.text for v in pvr.iter("visible") if "dede.offline" in (v.text or "")]
           assert len(offline) == 8 and all("dede.own.50" in v for v in offline), len(offline)
+          assert all("dede.dead.20" in v for v in offline)
           assert pvr.find(".//control[@type='image']") is not None
           for texture in ("panel.png", "pill.png", "key.png", "line.png"):
               data = (base/"media"/"dede"/texture).read_bytes()
