@@ -130,6 +130,9 @@ STRINGS = {
     32117: ('Your own channels are playing', 'Ihre eigenen Sender laufen', 'Kendi kanallarınız açık'),
     32118: ('Internet is back', 'Internet wieder da', 'İnternet geri geldi'),
     32119: ('All channels are back', 'Alle Sender sind wieder da', 'Tüm kanallar tekrar açık'),
+    32120: ('Call to prayer', 'Gebetsruf', 'Ezan'),
+    32121: ('The channel continues afterwards.', 'Danach geht es mit dem Sender weiter.',
+            'Ardından kanal devam eder.'),
 }
 
 LANGUAGES = {"resource.language.en_gb": 0, "resource.language.de_de": 1, "resource.language.tr_tr": 2}
@@ -405,6 +408,85 @@ NOTICE_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+# Clock top right, always (service.dede-setup sets the lines once a second):
+# time, weekday and date, the current prayer time and the next one. It stays
+# above y 260 and right of the notice (x >= 1500), clear of the tests'
+# picture probe (y 0.24-0.34) and splash corners.
+CLOCK_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dede TV: clock, date and prayer time, top right. -->
+<window type="dialog" id="1152">
+    <visible>!String.IsEmpty(Window(Home).Property(dede.clock.time)) + String.IsEmpty(Window(Home).Property(dede.ezan))</visible>
+    <controls>
+        <control type="group">
+            <left>1500</left><top>40</top>
+            <control type="image">
+                <left>0</left><top>0</top><width>380</width><height>196</height>
+                {_texture("panel.png", "B31C1D20")}
+            </control>
+            <control type="label">
+                <left>20</left><top>6</top><width>336</width><height>92</height>
+                <font>font_clock</font><textcolor>{TEXT}</textcolor><align>right</align>
+                <label>$INFO[Window(Home).Property(dede.clock.time)]</label>
+            </control>
+            <control type="image">
+                <left>296</left><top>100</top><width>60</width><height>3</height>
+                {_texture("line.png", ACCENT)}
+            </control>
+            <control type="label">
+                <left>20</left><top>110</top><width>336</width><height>40</height>
+                <font>font27</font><textcolor>{TEXT}</textcolor><align>right</align>
+                <label>$INFO[Window(Home).Property(dede.clock.date)]</label>
+            </control>
+            <control type="label">
+                <left>20</left><top>148</top><width>336</width><height>40</height>
+                <font>font27</font><textcolor>{ACCENT}</textcolor><align>right</align>
+                <label>$INFO[Window(Home).Property(dede.clock.vakit)]</label>
+            </control>
+        </control>
+    </controls>
+</window>
+"""
+
+# Full screen while the Ezan plays (service.dede-setup sets dede.ezan to the
+# prayer's name); nothing in it can be focused, channel keys still work.
+EZAN_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dede TV: call to prayer. -->
+<window type="dialog" id="1153">
+    <visible>!String.IsEmpty(Window(Home).Property(dede.ezan))</visible>
+    <controls>
+        <control type="image">
+            <left>0</left><top>0</top><width>1920</width><height>1080</height>
+            {_texture("line.png", "FF101114")}
+        </control>
+        <control type="label">
+            <left>160</left><top>330</top><width>1600</width><height>60</height>
+            <font>font37</font><textcolor>{ACCENT}</textcolor><align>center</align>
+            <label>$LOCALIZE[32120]</label>
+        </control>
+        <control type="label">
+            <left>160</left><top>400</top><width>1600</width><height>120</height>
+            <font>font_clock</font><textcolor>{TEXT}</textcolor><align>center</align>
+            <label>$INFO[Window(Home).Property(dede.ezan)]</label>
+        </control>
+        <control type="image">
+            <left>900</left><top>540</top><width>120</width><height>4</height>
+            {_texture("line.png", ACCENT)}
+        </control>
+        <control type="label">
+            <left>160</left><top>570</top><width>1600</width><height>60</height>
+            <font>font37</font><textcolor>{TEXT}</textcolor><align>center</align>
+            <label>$INFO[Window(Home).Property(dede.clock.time)]   ·   $INFO[Window(Home).Property(dede.clock.date)]</label>
+        </control>
+        <control type="label">
+            <left>160</left><top>660</top><width>1600</width><height>50</height>
+            <font>font30_title</font><textcolor>{TEXT_DIM}</textcolor><align>center</align>
+            <label>$LOCALIZE[32121]</label>
+        </control>
+    </controls>
+</window>
+"""
+
+
 # Home is the "no picture" screen: shown at power-on until the first channel
 # plays and whenever a channel cannot be played. Kodi's channel-list dialog
 # only fills while a channel plays, so Home carries its own channel list,
@@ -517,3 +599,5 @@ def write_windows(xml_dir: Path):
     (xml_dir / "Custom_1109_TopBarOverlay.xml").write_text(SETUP_OVERLAY, encoding="utf-8")
     (xml_dir / "Custom_1150_DedeLoading.xml").write_text(LOADING_OVERLAY, encoding="utf-8")
     (xml_dir / "Custom_1151_DedeNotice.xml").write_text(NOTICE_OVERLAY, encoding="utf-8")
+    (xml_dir / "Custom_1152_DedeClock.xml").write_text(CLOCK_OVERLAY, encoding="utf-8")
+    (xml_dir / "Custom_1153_DedeEzan.xml").write_text(EZAN_OVERLAY, encoding="utf-8")
