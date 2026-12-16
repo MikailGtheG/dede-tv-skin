@@ -555,7 +555,7 @@ NOTICE_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
     <visible>!String.IsEmpty(Window(Home).Property(dede.notice))</visible>
     <controls>
         <control type="group">
-            <left>1000</left><top>40</top>
+            <left>960</left><top>40</top>
             <control type="image">
                 <left>0</left><top>0</top><width>520</width><height>112</height>
                 {_texture("pill.png", PANEL)}

@@ -132,6 +132,8 @@ jobs:
           assert all(c.get("type") in ("group", "image", "label") for c in notice.iter("control"))
           box = notice.find("controls/control")
           assert int(box.findtext("left")) + int(box.find("control").findtext("width")) < 1536
+          # ... and clear of the clock (x >= 1500), with the same gap as the setup card.
+          assert int(box.findtext("left")) + int(box.find("control").findtext("width")) <= 1480
           notice_labels = " ".join(x.text or "" for x in notice.iter("label"))
           for used in ("32116", "32117", "32118", "32119"):
               assert f"$LOCALIZE[{used}]" in notice_labels
