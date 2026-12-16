@@ -127,6 +127,8 @@ def build(upstream: Path, destination: Path) -> None:
         shutil.copyfile(source, target)
 
 
+    add_fonts(destination / "xml" / "Font.xml")
+
     for window in ("DialogPVRChannelsOSD.xml", "VideoFullScreen.xml", "Home.xml"):
         ET.parse(destination / "xml" / window)
     ET.parse(manifest)
@@ -135,6 +137,37 @@ def build(upstream: Path, destination: Path) -> None:
     licenses = [p for p in destination.iterdir() if "licen" in p.name.lower()]
     if not licenses:
         raise FileNotFoundError("Estuary license file missing from source skin")
+
+
+# Large fonts for the Ezan screen, in every fontset with that set's files:
+# (name, size, like which Estuary font, bold).
+EZAN_FONTS = (
+    ("dede_ezan_name", 120, "font13", True),
+    ("dede_ezan_vakit", 110, "font_clock", False),
+    ("dede_ezan_clock", 210, "font_clock", False),
+)
+
+
+def add_fonts(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    parts = text.split("</fontset>")
+    if len(parts) < 2:
+        raise ValueError("upstream Estuary Font.xml changed: no fontset")
+    for index, part in enumerate(parts[:-1]):
+        fonts = ""
+        for name, size, like, bold in EZAN_FONTS:
+            marker = f"<name>{like}</name>"
+            if marker not in part:
+                raise ValueError(f"upstream Estuary Font.xml changed: {like} missing")
+            after = part[part.index(marker):]
+            filename = after[after.index("<filename>") + 10:after.index("</filename>")]
+            style = "<style>bold</style>" if bold else ""
+            fonts += (f"\t\t<font>\n\t\t\t<name>{name}</name>\n\t\t\t<filename>{filename}</filename>\n"
+                      f"\t\t\t<size>{size}</size>{style}\n\t\t</font>\n")
+        parts[index] = part + fonts + "\t"
+    text = "</fontset>".join(parts)
+    ET.fromstring(text)
+    path.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":
