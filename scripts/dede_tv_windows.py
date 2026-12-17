@@ -9,6 +9,7 @@ Layout follows the product vision (1920x1080 skin coordinates):
 Textures are generated here (white RGBA shapes, tinted via colordiffuse),
 so no third-party artwork is shipped.
 """
+import math
 import struct
 import zlib
 from pathlib import Path
@@ -84,12 +85,157 @@ def _rounded(width, height, radius, outline=None):
     return _png(width, height, alpha)
 
 
+# -- drawings for the Ezan screen: signed distances in pixels -----------------
+def _clamp(v, lo, hi):
+    return lo if v < lo else hi if v > hi else v
+
+def circle(cx, cy, r):
+    return lambda x, y: math.hypot(x - cx, y - cy) - r
+
+def ellipse(cx, cy, rx, ry):
+    m = min(rx, ry)
+    return lambda x, y: (math.hypot((x - cx) / rx, (y - cy) / ry) - 1) * m
+
+def box(x0, y0, x1, y1):
+    cx, cy, hx, hy = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+    def d(x, y):
+        qx, qy = abs(x - cx) - hx, abs(y - cy) - hy
+        return math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0)
+    return d
+
+def segment(ax, ay, bx, by, w):
+    def d(x, y):
+        px, py, vx, vy = x - ax, y - ay, bx - ax, by - ay
+        h = _clamp((px * vx + py * vy) / (vx * vx + vy * vy), 0, 1)
+        return math.hypot(px - vx * h, py - vy * h) - w
+    return d
+
+def polygon(points):
+    n = len(points)
+    def d(x, y):
+        best = (x - points[0][0]) ** 2 + (y - points[0][1]) ** 2
+        sign = 1
+        j = n - 1
+        for i in range(n):
+            (xi, yi), (xj, yj) = points[i], points[j]
+            ex, ey, wx, wy = xj - xi, yj - yi, x - xi, y - yi
+            h = _clamp((wx * ex + wy * ey) / (ex * ex + ey * ey), 0, 1)
+            best = min(best, (wx - ex * h) ** 2 + (wy - ey * h) ** 2)
+            c1, c2, c3 = y >= yi, y < yj, ex * wy > ey * wx
+            if (c1 and c2 and c3) or (not c1 and not c2 and not c3):
+                sign = -sign
+            j = i
+        return sign * math.sqrt(best)
+    return d
+
+def union(*shapes):
+    return lambda x, y: min(s(x, y) for s in shapes)
+
+def cut(shape, *holes):
+    return lambda x, y: max(shape(x, y), *(-h(x, y) for h in holes))
+
+def clip_above(shape, line):
+    """Only the part of shape above y = line."""
+    return lambda x, y: max(shape(x, y), y - line)
+
+def ring(cx, cy, r, w):
+    return lambda x, y: abs(math.hypot(x - cx, y - cy) - r) - w
+
+
+def mosque(W, H):
+    s = lambda v: v * W  # unit: width
+    g = H * 0.965        # ground
+    parts = []
+    # Base hall and plinth.
+    parts.append(box(s(.20), H * .60, s(.80), g))
+    parts.append(box(s(.02), g, s(.98), g + H * .03))
+    # Main dome on a drum, finial with crescent.
+    parts.append(box(s(.33), H * .50, s(.67), H * .60))
+    parts.append(clip_above(ellipse(s(.50), H * .52, s(.215), H * .26), H * .52))
+    parts.append(box(s(.496), H * .20, s(.504), H * .27))
+    parts.append(circle(s(.50), H * .275, s(.012)))
+    crescent = cut(circle(s(.50), H * .165, s(.035)), circle(s(.515), H * .155, s(.031)))
+    parts.append(crescent)
+    # Semi-domes either side.
+    for cx in (.285, .715):
+        parts.append(clip_above(ellipse(s(cx), H * .60, s(.095), H * .11), H * .60))
+    # Minarets: shaft, two balconies, cone, finial.
+    for cx in (.085, .915):
+        parts.append(box(s(cx - .022), H * .22, s(cx + .022), g))
+        for y in (.36, .52):
+            parts.append(box(s(cx - .036), H * y, s(cx + .036), H * (y + .018)))
+        parts.append(polygon([(s(cx - .024), H * .225), (s(cx + .024), H * .225), (s(cx), H * .05)]))
+        parts.append(box(s(cx) - 1.5, H * .02, s(cx) + 1.5, H * .06))
+    body = union(*parts)
+    holes = [union(box(s(.465), H * .80, s(.535), g + 2), circle(s(.50), H * .80, s(.035)))]
+    for cx in (.27, .36, .64, .73):
+        holes.append(union(box(s(cx - .022), H * .72, s(cx + .022), H * .84), circle(s(cx), H * .72, s(.022))))
+    for cx in (.42, .50, .58):
+        holes.append(union(box(s(cx - .012), H * .535, s(cx + .012), H * .585), circle(s(cx), H * .535, s(.012))))
+    return cut(body, *holes)
+
+def rays(cx, cy, r0, r1, w, angles):
+    return union(*(segment(cx + r0 * math.cos(a), cy - r0 * math.sin(a),
+                           cx + r1 * math.cos(a), cy - r1 * math.sin(a), w) for a in angles))
+
+def icon(kind, S):
+    u = lambda v: v * S
+    horizon = u(.70)
+    line = segment(u(.08), horizon, u(.92), horizon, u(.022))
+    up = [math.radians(a) for a in (0, 30, 60, 90, 120, 150, 180)]
+    if kind == "imsak":
+        glow = clip_above(ring(u(.5), horizon, u(.30), u(.022)), horizon - u(.04))
+        glow2 = clip_above(ring(u(.5), horizon, u(.17), u(.022)), horizon - u(.04))
+        stars = union(circle(u(.22), u(.20), u(.03)), circle(u(.72), u(.14), u(.025)), circle(u(.84), u(.34), u(.02)))
+        return union(line, glow, glow2, stars)
+    if kind in ("gunes", "aksam"):
+        sun = clip_above(circle(u(.5), horizon, u(.18)), horizon - u(.045))
+        beams = rays(u(.5), horizon, u(.25), u(.37), u(.022), up)
+        if kind == "gunes":
+            arrow = union(segment(u(.5), u(.96), u(.5), u(.80), u(.022)),
+                          segment(u(.5), u(.80), u(.43), u(.87), u(.022)),
+                          segment(u(.5), u(.80), u(.57), u(.87), u(.022)))
+        else:
+            arrow = union(segment(u(.5), u(.80), u(.5), u(.96), u(.022)),
+                          segment(u(.5), u(.96), u(.43), u(.89), u(.022)),
+                          segment(u(.5), u(.96), u(.57), u(.89), u(.022)))
+        return union(line, sun, beams, arrow)
+    if kind == "ogle":
+        cx, cy = u(.5), u(.36)
+        all8 = [math.radians(a) for a in range(0, 360, 45)]
+        return union(line, clip_above(union(circle(cx, cy, u(.15)), rays(cx, cy, u(.22), u(.32), u(.022), all8)),
+                                      horizon - u(.05)))
+    if kind == "ikindi":
+        cx, cy = u(.68), u(.46)
+        all8 = [math.radians(a) for a in range(0, 360, 45)]
+        return union(clip_above(union(circle(cx, cy, u(.12)), rays(cx, cy, u(.18), u(.26), u(.02), all8)),
+                                horizon - u(.04)), line)
+    if kind == "yatsi":
+        moon = cut(circle(u(.46), u(.42), u(.24)), circle(u(.58), u(.34), u(.21)))
+        stars = union(circle(u(.74), u(.62), u(.03)), circle(u(.80), u(.24), u(.025)))
+        return union(moon, stars)
+    raise ValueError(kind)
+
+def _drawing(width, height, shape):
+    """White PNG; alpha from the shape's signed distance (anti-aliased)."""
+    def alpha(x, y):
+        d = shape(x + 0.5, y + 0.5)
+        return 0 if d >= 0.5 else 255 if d <= -0.5 else round(255 * (0.5 - d))
+    return _png(width, height, alpha)
+
+
+VAKITS = ("imsak", "gunes", "ogle", "ikindi", "aksam", "yatsi")
+
+
 TEXTURES = {
     "panel.png": (lambda: _rounded(128, 128, 40), "40"),
     "pill.png": (lambda: _rounded(160, 100, 50), "50"),
     "dot.png": (lambda: _rounded(48, 48, 24), "0"),
     "key.png": (lambda: _rounded(64, 48, 14, outline=2), "16"),
     "line.png": (lambda: _png(4, 4, lambda x, y: 255), "0"),
+    "mosque.png": (lambda: _drawing(600, 520, mosque(600, 520)), "0"),
+    **{f"vakit-{kind}.png": ((lambda kind=kind: _drawing(160, 160, icon(kind, 160))), "0")
+       for kind in VAKITS},
 }
 
 
@@ -409,7 +555,7 @@ NOTICE_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
     <visible>!String.IsEmpty(Window(Home).Property(dede.notice))</visible>
     <controls>
         <control type="group">
-            <left>1000</left><top>40</top>
+            <left>960</left><top>40</top>
             <control type="image">
                 <left>0</left><top>0</top><width>520</width><height>112</height>
                 {_texture("pill.png", PANEL)}
@@ -421,7 +567,7 @@ NOTICE_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
 
 
 # Clock top right, always (service.dede-setup sets the lines once a second):
-# time, weekday and date, the current prayer time and the next one. It stays
+# time, weekday and date, and the current prayer time. It stays
 # above y 260 and right of the notice (x >= 1500), clear of the tests'
 # picture probe (y 0.24-0.34) and splash corners.
 CLOCK_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -460,7 +606,9 @@ CLOCK_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
 """
 
 # Full screen while the Ezan plays (service.dede-setup sets dede.ezan to the
-# prayer's name); nothing in it can be focused, channel keys still work.
+# prayer's name, dede.ezan.key to its key for the sun-position picture and
+# dede.ezan.time to its time); nothing in it can be focused, channel keys
+# still work. Left a mosque, right the prayer, its time and the clock.
 EZAN_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!-- Dede TV: call to prayer. -->
 <window type="dialog" id="1153">
@@ -470,27 +618,54 @@ EZAN_OVERLAY = f"""<?xml version="1.0" encoding="UTF-8"?>
             <left>0</left><top>0</top><width>1920</width><height>1080</height>
             {_texture("line.png", "FF101114")}
         </control>
-        <control type="label">
-            <left>160</left><top>330</top><width>1600</width><height>60</height>
-            <font>font37</font><textcolor>{ACCENT}</textcolor><align>center</align>
-            <label>$LOCALIZE[32120]</label>
-        </control>
-        <control type="label">
-            <left>160</left><top>400</top><width>1600</width><height>120</height>
-            <font>font_clock</font><textcolor>{TEXT}</textcolor><align>center</align>
-            <label>$INFO[Window(Home).Property(dede.ezan)]</label>
+        <control type="image">
+            <left>150</left><top>250</top><width>600</width><height>520</height>
+            <aspectratio>keep</aspectratio>
+            <texture colordiffuse="{ACCENT}">dede/mosque.png</texture>
         </control>
         <control type="image">
-            <left>900</left><top>540</top><width>120</width><height>4</height>
-            {_texture("line.png", ACCENT)}
+            <left>150</left><top>790</top><width>600</width><height>3</height>
+            {_texture("line.png", "33EDE6DC")}
+        </control>
+        <control type="group">
+            <left>900</left><top>170</top>
+            <control type="label">
+                <left>0</left><top>0</top><width>880</width><height>60</height>
+                <font>font37</font><textcolor>{ACCENT}</textcolor>
+                <label>$LOCALIZE[32120]</label>
+            </control>
+            <control type="label">
+                <left>0</left><top>60</top><width>880</width><height>160</height>
+                <font>dede_ezan_name</font><textcolor>{TEXT}</textcolor><aligny>center</aligny>
+                <label>$INFO[Window(Home).Property(dede.ezan)]</label>
+            </control>
+            <control type="image">
+                <visible>!String.IsEmpty(Window(Home).Property(dede.ezan.key))</visible>
+                <left>0</left><top>240</top><width>140</width><height>140</height>
+                <texture colordiffuse="{ACCENT}">dede/vakit-$INFO[Window(Home).Property(dede.ezan.key)].png</texture>
+            </control>
+            <control type="label">
+                <left>170</left><top>240</top><width>710</width><height>140</height>
+                <font>dede_ezan_vakit</font><textcolor>{ACCENT}</textcolor><aligny>center</aligny>
+                <label>$INFO[Window(Home).Property(dede.ezan.time)]</label>
+            </control>
+            <control type="image">
+                <left>0</left><top>420</top><width>120</width><height>4</height>
+                {_texture("line.png", ACCENT)}
+            </control>
+            <control type="label">
+                <left>-12</left><top>440</top><width>892</width><height>250</height>
+                <font>dede_ezan_clock</font><textcolor>{TEXT}</textcolor><aligny>center</aligny>
+                <label>$INFO[Window(Home).Property(dede.clock.time)]</label>
+            </control>
+            <control type="label">
+                <left>0</left><top>690</top><width>880</width><height>60</height>
+                <font>font37</font><textcolor>{TEXT_DIM}</textcolor>
+                <label>$INFO[Window(Home).Property(dede.clock.date)]</label>
+            </control>
         </control>
         <control type="label">
-            <left>160</left><top>570</top><width>1600</width><height>60</height>
-            <font>font37</font><textcolor>{TEXT}</textcolor><align>center</align>
-            <label>$INFO[Window(Home).Property(dede.clock.time)]   ·   $INFO[Window(Home).Property(dede.clock.date)]</label>
-        </control>
-        <control type="label">
-            <left>160</left><top>660</top><width>1600</width><height>50</height>
+            <left>160</left><top>960</top><width>1600</width><height>50</height>
             <font>font30_title</font><textcolor>{TEXT_DIM}</textcolor><align>center</align>
             <label>$LOCALIZE[32121]</label>
         </control>

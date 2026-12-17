@@ -132,6 +132,8 @@ jobs:
           assert all(c.get("type") in ("group", "image", "label") for c in notice.iter("control"))
           box = notice.find("controls/control")
           assert int(box.findtext("left")) + int(box.find("control").findtext("width")) < 1536
+          # ... and clear of the clock (x >= 1500), with the same gap as the setup card.
+          assert int(box.findtext("left")) + int(box.find("control").findtext("width")) <= 1480
           notice_labels = " ".join(x.text or "" for x in notice.iter("label"))
           for used in ("32116", "32117", "32118", "32119"):
               assert f"$LOCALIZE[{used}]" in notice_labels
@@ -154,8 +156,19 @@ jobs:
           ezan = ET.parse(base/"xml"/"Custom_1153_DedeEzan.xml").getroot()
           assert ezan.get("id") == "1153" and ezan.get("type") == "dialog"
           assert ezan.findtext("visible") == "!String.IsEmpty(Window(Home).Property(dede.ezan))"
-          assert all(c.get("type") in ("image", "label") for c in ezan.iter("control"))
+          assert all(c.get("type") in ("group", "image", "label") for c in ezan.iter("control"))
           assert "$LOCALIZE[32120]" in " ".join(x.text or "" for x in ezan.iter("label"))
+          # Mosque, the prayer's sun-position picture and the large fonts.
+          textures = " ".join(x.text or "" for x in ezan.iter("texture"))
+          assert "dede/mosque.png" in textures
+          assert "dede/vakit-$INFO[Window(Home).Property(dede.ezan.key)].png" in textures
+          for kind in ("imsak", "gunes", "ogle", "ikindi", "aksam", "yatsi"):
+              assert (base/"media"/"dede"/f"vakit-{kind}.png").stat().st_size > 500
+          assert (base/"media"/"dede"/"mosque.png").stat().st_size > 2000
+          fonts = (base/"xml"/"Font.xml").read_text(encoding="utf-8")
+          for name in ("dede_ezan_name", "dede_ezan_vakit", "dede_ezan_clock"):
+              assert fonts.count(f"<name>{name}</name>") == fonts.count("<fontset ")
+              assert f"<font>{name}</font>" in (base/"xml"/"Custom_1153_DedeEzan.xml").read_text()
           # TV texts: Dede TV's string ids exist in English, German and Turkish,
           # and every id used in our windows is defined.
           import re as _re
